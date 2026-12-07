@@ -28,7 +28,7 @@ final class AdvisoryTest extends TestCase
 {
     #[Test]
     #[DataProvider('unsafeLinks')]
-    public function refusesALinkThatIsNotHttp(string $link): void
+    public function refusesALinkThatIsNotAPlainHttpUrl(string $link): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
@@ -46,6 +46,23 @@ final class AdvisoryTest extends TestCase
         yield 'no scheme at all' => ['www.example.invalid/advisory'];
         yield 'leading whitespace hiding the scheme' => [' javascript:alert(1)'];
         yield 'blank' => ['   '];
+        yield 'no host' => ['https:advisory'];
+        yield 'no host, absolute path' => ['http:/advisory'];
+        yield 'scheme alone' => ['https:'];
+        yield 'OSC 8 hyperlink showing one URL and opening another'
+            => ["https://ok.invalid/\e]8;;https://evil.invalid\e\\click\e]8;;\e\\"];
+        yield 'ANSI escape clearing the screen' => ["https://ok.invalid/\e[2J"];
+        yield 'CRLF forging a log line' => ["https://ok.invalid/\r\nWARNING forged"];
+        yield 'line feed alone' => ["https://ok.invalid/\nforged"];
+        yield 'tab' => ["https://ok.invalid/\tx"];
+        yield 'NUL' => ["https://ok.invalid/\0"];
+        yield 'DEL' => ["https://ok.invalid/\x7F"];
+        yield 'C1 control sequence introducer' => ["https://ok.invalid/\u{009B}31m"];
+        yield 'right-to-left override' => ["https://ok.invalid/\u{202E}lmth.exe"];
+        yield 'zero width space' => ["https://ok.invalid/\u{200B}"];
+        yield 'embedded space' => ['https://ok.invalid/ trailing text'];
+        yield 'trailing space' => ['https://ok.invalid/ '];
+        yield 'invalid UTF-8' => ["https://ok.invalid/\xC3\x28"];
     }
 
     #[Test]
@@ -63,6 +80,8 @@ final class AdvisoryTest extends TestCase
         yield 'https' => ['https://example.invalid/advisory'];
         yield 'http' => ['http://example.invalid/advisory'];
         yield 'scheme in upper case' => ['HTTPS://example.invalid/advisory'];
+        yield 'internationalised path' => ['https://example.invalid/sécurité'];
+        yield 'percent-encoded space' => ['https://example.invalid/a%20b'];
         yield 'no link' => [''];
     }
 

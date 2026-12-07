@@ -102,6 +102,7 @@ final class PackagistAdvisoryNormalizerTest extends TestCase
         yield 'vbscript' => ['vbscript:msgbox(1)'];
         yield 'file' => ['file:///etc/passwd'];
         yield 'schemeless' => ['//evil.example.com'];
+        yield 'escape sequence' => ["https://example.com/\e[2J"];
     }
 
     #[Test]
