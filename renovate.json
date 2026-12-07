@@ -12,6 +12,22 @@
 			"rangeStrategy": "pin",
 			"automerge": true,
 			"automergeType": "pr"
+		},
+		{
+			"description": "Widen the PHP constraint for a new PHP release instead of replacing it",
+			"matchDepNames": [
+				"php"
+			],
+			"rangeStrategy": "widen"
+		},
+		{
+			"description": "Update PHPUnit and phpcov together: each major of one needs the matching major of the other",
+			"matchPackageNames": [
+				"phpunit/phpunit",
+				"phpunit/phpcov"
+			],
+			"groupName": "PHPUnit",
+			"rangeStrategy": "widen"
 		}
 	]
 }
