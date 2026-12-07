@@ -232,6 +232,23 @@ final class CachingAdvisorySourceTest extends TestCase
     }
 
     #[Test]
+    public function aCachedEntryWhoseDateCarriesANulByteIsDroppedAndThePackageFetchedAgain(): void
+    {
+        $package = $this->package('vendor/example');
+        $this->subject()->advisoriesFor([$package]);
+        $key = $this->cache->storedKeys()[0];
+        $entry = (new CachedAnswerCodec())->encode([$this->advisory('vendor/example', 'CVE-2026-0001')]);
+        $entry[0]['reportedAt'] = "2026-01-01T00:00:00+00:00\0";
+        $this->cache->set($key, $entry);
+
+        $batch = $this->subject()->advisoriesFor([$package]);
+
+        self::assertCount(2, $this->inner->calls());
+        self::assertTrue($batch->wasAnsweredFor($package));
+        self::assertSame([], $this->cache->get($key));
+    }
+
+    #[Test]
     public function anUnreadableEntryIsDroppedAndThePackageFetchedAgain(): void
     {
         $package = $this->package('vendor/example');

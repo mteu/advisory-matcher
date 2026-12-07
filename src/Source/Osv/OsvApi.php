@@ -107,6 +107,11 @@ final readonly class OsvApi
             return new OsvCallFailure(FailureReason::Unparseable, sprintf('The record for %s carries no id.', $id));
         }
 
+        // A record filed under another id would describe a different vulnerability than the one asked for.
+        if ($decoded['id'] !== $id) {
+            return new OsvCallFailure(FailureReason::Unparseable, sprintf('The record asked for as %s is filed under another id.', $id));
+        }
+
         return $decoded;
     }
 
@@ -199,9 +204,14 @@ final readonly class OsvApi
 
         $nextPageToken = $result['next_page_token'] ?? '';
 
+        // Read as "no more pages", a token of another type would silently cut the results short.
+        if (!is_string($nextPageToken)) {
+            return new OsvCallFailure(FailureReason::Unparseable, 'A query result carries a page token that is not a string.');
+        }
+
         return [
             'vulns' => $references,
-            'nextPageToken' => is_string($nextPageToken) ? $nextPageToken : '',
+            'nextPageToken' => $nextPageToken,
         ];
     }
 
@@ -213,7 +223,8 @@ final readonly class OsvApi
         try {
             $response = $this->httpClient->sendRequest($this->userAgent->applyTo($request));
         } catch (ClientExceptionInterface $exception) {
-            $this->logger->warning('OSV request failed.', ['exception' => $exception]);
+            // The message only, because a PSR-18 exception carries the request, and on an authenticated mirror the request carries a credential.
+            $this->logger->warning('OSV request failed.', ['message' => $exception->getMessage()]);
 
             return new OsvCallFailure(
                 $this->failureClassifier->reasonForTransportFailure($exception),

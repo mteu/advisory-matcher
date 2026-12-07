@@ -102,6 +102,7 @@ final class PackagistAdvisoryNormalizerTest extends TestCase
         yield 'vbscript' => ['vbscript:msgbox(1)'];
         yield 'file' => ['file:///etc/passwd'];
         yield 'schemeless' => ['//evil.example.com'];
+        yield 'escape sequence' => ["https://example.com/\e[2J"];
     }
 
     #[Test]
@@ -142,6 +143,28 @@ final class PackagistAdvisoryNormalizerTest extends TestCase
     {
         $advisory = $this->normalizer->normalize(
             ['advisoryId' => 'PKSA-1', 'reportedAt' => 'sometime last spring'],
+            PackageUrl::fromPackageName('composer', 'vendor/package'),
+        );
+
+        self::assertSame(self::FROZEN_NOW, $advisory->reportedAt->format(\DateTimeInterface::ATOM));
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function datesCarryingANulByte(): iterable
+    {
+        yield 'inside' => ["2026-01-01\0 00:00:00"];
+        yield 'before trailing text' => ["2026-01-01 00:00:00\0 trailing"];
+        yield 'inside an ISO date' => ["2026-01-01\0T00:00:00+00:00"];
+    }
+
+    #[Test]
+    #[DataProvider('datesCarryingANulByte')]
+    public function aDateCarryingANulByteIsDatedToWhenItWasRead(string $reportedAt): void
+    {
+        $advisory = $this->normalizer->normalize(
+            ['advisoryId' => 'PKSA-1', 'reportedAt' => $reportedAt],
             PackageUrl::fromPackageName('composer', 'vendor/package'),
         );
 

@@ -14,7 +14,9 @@ declare(strict_types=1);
 namespace mteu\AdvisoryMatcher\Tests\Unit\Source;
 
 use mteu\AdvisoryMatcher\Advisory\Advisory;
+use mteu\AdvisoryMatcher\Advisory\AdvisoryMatcher;
 use mteu\AdvisoryMatcher\Advisory\AdvisoryReference;
+use mteu\AdvisoryMatcher\Advisory\MatchResult;
 use mteu\AdvisoryMatcher\Advisory\Severity;
 use mteu\AdvisoryMatcher\Package\Ecosystem;
 use mteu\AdvisoryMatcher\Package\PackageUrl;
@@ -183,28 +185,26 @@ final class AdvisoryDeduplicatorTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider("emptyConstraintProvider")]
-    public function ignoresAFeedThatStatesNoRanges(
-        string $left,
-        string $right,
-        string $expected,
-    ): void {
+    #[DataProvider('oneSideWithoutRangesProvider')]
+    public function staysUndeterminedWhenEitherFeedStatesNoRanges(string $held, string $other): void
+    {
         $merged = $this->merged(
-            AdvisoryBuilder::build(affectedVersions: $left),
-            AdvisoryBuilder::build(affectedVersions: $right),
+            AdvisoryBuilder::build(affectedVersions: $held),
+            AdvisoryBuilder::build(affectedVersions: $other),
         );
 
-        self::assertSame($expected, $merged->affectedVersions->toComposerConstraint());
+        self::assertTrue($merged->affectedVersions->isEmpty());
+        self::assertSame(MatchResult::Undetermined, (new AdvisoryMatcher())->match($merged, '2.1.0'));
     }
 
     /**
-     * @return iterable<string, array{string, string, string}>
+     * @return iterable<string, array{string, string}>
      */
-    public static function emptyConstraintProvider(): iterable
+    public static function oneSideWithoutRangesProvider(): iterable
     {
-        yield 'other side empty' => ['>=1.0.0,<1.6.0', '', '>=1.0.0,<1.6.0'];
-        yield 'held side empty' => ['', '>=2.0.0,<2.1.0', '>=2.0.0,<2.1.0'];
-        yield 'both empty' => ['', '', ''];
+        yield 'other side empty' => ['>=1.0.0,<1.5.0', ''];
+        yield 'held side empty' => ['', '>=1.0.0,<1.5.0'];
+        yield 'both empty' => ['', ''];
     }
 
     #[Test]

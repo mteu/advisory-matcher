@@ -77,7 +77,8 @@ final readonly class PackagistAdvisoryNormalizer
     {
         $reportedAt = trim($this->readString($record, 'reportedAt'));
 
-        if ($reportedAt === '') {
+        // createFromFormat() throws a ValueError on a NUL byte, and the constructor cuts the date at it.
+        if ($reportedAt === '' || str_contains($reportedAt, "\0")) {
             return $this->clock->now();
         }
 

@@ -21,6 +21,7 @@ use mteu\AdvisoryMatcher\Source\FailureReason;
 use mteu\AdvisoryMatcher\Source\PackageRef;
 use mteu\AdvisoryMatcher\Source\Packagist\PackagistAdvisorySource;
 use mteu\AdvisoryMatcher\Tests\Unit\Clock\FrozenClock;
+use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\CollectingLogger;
 use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\EndlessStream;
 use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\NetworkFailure;
 use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\RecordingHttpClient;
@@ -34,6 +35,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 #[CoversClass(PackagistAdvisorySource::class)]
 final class PackagistAdvisorySourceTest extends TestCase
@@ -171,6 +174,21 @@ final class PackagistAdvisorySourceTest extends TestCase
 
         self::assertSame(FailureReason::Unparseable, $batch->failures[0]->reason);
         self::assertSame(0, $body->reads());
+    }
+
+    #[Test]
+    public function aFailedRequestIsLoggedByItsMessageAloneWithoutTheRequestItCarried(): void
+    {
+        $logger = new CollectingLogger();
+        $request = new Request('POST', 'https://mirror.invalid/api/security-advisories/', ['Authorization' => 'Bearer mirror-secret']);
+        $http = new RecordingHttpClient([new NetworkFailure($request, 'cURL error 7: Failed to connect')]);
+
+        $this->subject($http, $logger)->advisoriesFor([$this->composer('monolog/monolog')]);
+
+        self::assertSame(
+            '[{"level":"warning","message":"Packagist advisory request failed.","context":{"message":"cURL error 7: Failed to connect"}}]',
+            $logger->transcript(),
+        );
     }
 
     /**
@@ -411,7 +429,7 @@ final class PackagistAdvisorySourceTest extends TestCase
         return new Response(200, ['Content-Type' => 'application/json'], '{"advisories": []}');
     }
 
-    private function subject(RecordingHttpClient $http): PackagistAdvisorySource
+    private function subject(RecordingHttpClient $http, LoggerInterface $logger = new NullLogger()): PackagistAdvisorySource
     {
         $factory = new Psr17Factory();
 
@@ -419,6 +437,7 @@ final class PackagistAdvisorySourceTest extends TestCase
             httpClient: $http,
             requestFactory: $factory,
             streamFactory: $factory,
+            logger: $logger,
             clock: FrozenClock::at('2026-09-24T12:00:00+00:00'),
             validator: new ComposerPackageNameValidator(),
         );

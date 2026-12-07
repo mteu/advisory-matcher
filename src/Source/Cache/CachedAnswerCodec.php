@@ -111,7 +111,10 @@ final readonly class CachedAnswerCodec
         }
 
         $severity = Severity::tryFrom($fields['severity']);
-        $reportedAt = \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $fields['reportedAt']);
+        // createFromFormat() throws a ValueError on a NUL byte instead of returning false.
+        $reportedAt = str_contains($fields['reportedAt'], "\0")
+            ? false
+            : \DateTimeImmutable::createFromFormat(\DateTimeInterface::ATOM, $fields['reportedAt']);
 
         if ($severity === null || $reportedAt === false) {
             throw UnreadableCacheEntry::because('an advisory has no readable severity or date');

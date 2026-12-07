@@ -346,6 +346,7 @@ final class OsvAdvisoryNormalizerTest extends TestCase
         // The string reaches a template as a link target, so no executable scheme may survive.
         yield 'javascript uri is rejected' => [[['url' => 'javascript:alert(1)']], $canonical];
         yield 'data uri is rejected' => [[['url' => 'data:text/html,<script>']], $canonical];
+        yield 'escape sequence is rejected' => [[['url' => "https://example.invalid/\e[2J\r\nFORGED"]], $canonical];
         yield 'unsafe url is skipped in favour of a later safe one' => [
             [['url' => 'javascript:alert(1)'], ['url' => 'https://example.invalid/a']],
             'https://example.invalid/a',

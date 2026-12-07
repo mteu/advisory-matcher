@@ -63,9 +63,18 @@ final readonly class Advisory
             return true;
         }
 
-        $scheme = parse_url($link, PHP_URL_SCHEME);
+        // Terminals and log viewers act on control and format characters, so a link carrying one
+        // can rewrite what its reader sees. preg_match() fails on invalid UTF-8, which counts as unsafe too.
+        if (preg_match('/[\x00-\x20\x7F]|\p{C}/u', $link) !== 0) {
+            return false;
+        }
 
-        return is_string($scheme) && in_array(strtolower($scheme), ['http', 'https'], true);
+        $scheme = parse_url($link, PHP_URL_SCHEME);
+        $host = parse_url($link, PHP_URL_HOST);
+
+        return is_string($scheme)
+            && in_array(strtolower($scheme), ['http', 'https'], true)
+            && is_string($host);
     }
 
     public function withSeverity(Severity $severity): self
