@@ -149,6 +149,28 @@ final class PackagistAdvisoryNormalizerTest extends TestCase
         self::assertSame(self::FROZEN_NOW, $advisory->reportedAt->format(\DateTimeInterface::ATOM));
     }
 
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function datesCarryingANulByte(): iterable
+    {
+        yield 'inside' => ["2026-01-01\0 00:00:00"];
+        yield 'before trailing text' => ["2026-01-01 00:00:00\0 trailing"];
+        yield 'inside an ISO date' => ["2026-01-01\0T00:00:00+00:00"];
+    }
+
+    #[Test]
+    #[DataProvider('datesCarryingANulByte')]
+    public function aDateCarryingANulByteIsDatedToWhenItWasRead(string $reportedAt): void
+    {
+        $advisory = $this->normalizer->normalize(
+            ['advisoryId' => 'PKSA-1', 'reportedAt' => $reportedAt],
+            PackageUrl::fromPackageName('composer', 'vendor/package'),
+        );
+
+        self::assertSame(self::FROZEN_NOW, $advisory->reportedAt->format(\DateTimeInterface::ATOM));
+    }
+
     #[Test]
     public function anIsoDateIsReadAsWell(): void
     {

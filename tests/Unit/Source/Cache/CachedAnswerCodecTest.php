@@ -102,6 +102,18 @@ final class CachedAnswerCodecTest extends TestCase
     }
 
     #[Test]
+    public function anAdvisoryWhoseDateCarriesANulByteIsRefused(): void
+    {
+        $codec = new CachedAnswerCodec();
+        $entry = $codec->encode([AdvisoryBuilder::build()]);
+        $entry[0]['reportedAt'] .= "\0";
+
+        $this->expectException(UnreadableCacheEntry::class);
+
+        $codec->decode($entry);
+    }
+
+    #[Test]
     public function anAdvisoryBreakingAnInvariantIsRefusedAsUnreadable(): void
     {
         $codec = new CachedAnswerCodec();
