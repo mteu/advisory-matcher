@@ -118,7 +118,8 @@ final readonly class PackagistAdvisorySource implements AdvisorySource
         try {
             $response = $this->httpClient->sendRequest($this->buildRequest($names));
         } catch (ClientExceptionInterface $exception) {
-            $this->logger->warning('Packagist advisory request failed.', ['exception' => $exception]);
+            // The message only, because a PSR-18 exception carries the request, and on an authenticated mirror the request carries a credential.
+            $this->logger->warning('Packagist advisory request failed.', ['message' => $exception->getMessage()]);
 
             return $this->failure(
                 $this->failureClassifier->reasonForTransportFailure($exception),

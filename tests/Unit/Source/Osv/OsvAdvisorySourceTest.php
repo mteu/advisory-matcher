@@ -28,6 +28,7 @@ use mteu\AdvisoryMatcher\Source\PackageRef;
 use mteu\AdvisoryMatcher\Source\SourceFailure;
 use mteu\AdvisoryMatcher\Tests\Unit\Clock\FrozenClock;
 use mteu\AdvisoryMatcher\Tests\Unit\Source\Cache\SimpleCacheDouble;
+use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\CollectingLogger;
 use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\EndlessStream;
 use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\NetworkFailure;
 use mteu\AdvisoryMatcher\Tests\Unit\Source\Http\RecordingHttpClient;
@@ -42,6 +43,8 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Psr\SimpleCache\CacheInterface;
 
 #[CoversClass(OsvAdvisorySource::class)]
@@ -263,6 +266,21 @@ final class OsvAdvisorySourceTest extends TestCase
     }
 
     #[Test]
+    public function aFailedRequestIsLoggedByItsMessageAloneWithoutTheRequestItCarried(): void
+    {
+        $logger = new CollectingLogger();
+        $request = new Request('POST', 'https://mirror.invalid/v1/querybatch', ['Authorization' => 'Bearer mirror-secret']);
+        $http = new RecordingHttpClient([new NetworkFailure($request, 'cURL error 7: Failed to connect')]);
+
+        $this->subject($http, logger: $logger)->advisoriesFor([$this->npm('lodash')]);
+
+        self::assertSame(
+            '[{"level":"warning","message":"OSV request failed.","context":{"message":"cURL error 7: Failed to connect"}}]',
+            $logger->transcript(),
+        );
+    }
+
+    #[Test]
     public function aTimeoutIsToldApartFromARefusedConnection(): void
     {
         $batch = $this->ask([$this->npm('lodash')], [
@@ -406,6 +424,8 @@ final class OsvAdvisorySourceTest extends TestCase
         yield 'a reference without an id' => ['{"results": [{"vulns": [{"modified": "2024-01-01T00:00:00Z"}]}]}'];
         yield 'a reference with a blank id' => ['{"results": [{"vulns": [{"id": " "}]}]}'];
         yield 'a reference whose id is a path' => ['{"results": [{"vulns": [{"id": "../querybatch"}]}]}'];
+        yield 'a page token that is a number' => ['{"results": [{"next_page_token": 2}]}'];
+        yield 'a page token that is an object' => ['{"results": [{"next_page_token": {"page": 2}}]}'];
     }
 
     #[Test]
@@ -429,6 +449,8 @@ final class OsvAdvisorySourceTest extends TestCase
         yield 'not JSON' => ['{"id": "GHSA-a", '];
         yield 'no id' => ['{"summary": "lost its id"}'];
         yield 'a blank id' => ['{"id": ""}'];
+        yield 'filed under another id' => ['{"id": "GHSA-b"}'];
+        yield 'the same id in another case' => ['{"id": "ghsa-a"}'];
     }
 
     #[Test]
@@ -589,8 +611,11 @@ final class OsvAdvisorySourceTest extends TestCase
         return $batch;
     }
 
-    private function subject(RecordingHttpClient $http, CacheInterface $recordCache = new NullCache()): OsvAdvisorySource
-    {
+    private function subject(
+        RecordingHttpClient $http,
+        CacheInterface $recordCache = new NullCache(),
+        LoggerInterface $logger = new NullLogger(),
+    ): OsvAdvisorySource {
         $factory = new Psr17Factory();
 
         return new OsvAdvisorySource(
@@ -599,6 +624,7 @@ final class OsvAdvisorySourceTest extends TestCase
             streamFactory: $factory,
             clock: FrozenClock::at('2026-09-24T12:00:00+00:00'),
             recordCache: $recordCache,
+            logger: $logger,
         );
     }
 
