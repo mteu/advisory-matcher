@@ -17,6 +17,7 @@ use mteu\AdvisoryMatcher\Advisory\Advisory;
 use mteu\AdvisoryMatcher\Advisory\AdvisoryFingerprint;
 use mteu\AdvisoryMatcher\Advisory\AdvisoryReference;
 use mteu\AdvisoryMatcher\Advisory\Severity;
+use mteu\AdvisoryMatcher\Version\AffectedVersions;
 
 final readonly class AdvisoryDeduplicator
 {
@@ -91,12 +92,23 @@ final readonly class AdvisoryDeduplicator
             title: $held->title,
             link: $held->link,
             cve: $held->hasCve() ? $held->cve : $other->cve,
-            affectedVersions: $held->affectedVersions->union($other->affectedVersions),
+            affectedVersions: $this->affectedByEither($held->affectedVersions, $other->affectedVersions),
             reportedAt: $held->reportedAt,
             severity: $this->moreAlarmingSeverity($held->severity, $other->severity),
             references: $this->unionReferences($held->references, $other->references),
             firstPatchedVersion: $this->nearestPatchedVersion($held->firstPatchedVersion, $other->firstPatchedVersion),
         );
+    }
+
+    private function affectedByEither(AffectedVersions $held, AffectedVersions $other): AffectedVersions
+    {
+        // No ranges means a feed could not tell which versions are affected. Another feed's
+        // narrower ranges must not turn that into "not affected", so the fold stays undetermined.
+        if ($held->isEmpty() || $other->isEmpty()) {
+            return new AffectedVersions();
+        }
+
+        return $held->union($other);
     }
 
     private function moreAlarmingSeverity(Severity $held, Severity $other): Severity
