@@ -13,10 +13,13 @@ declare(strict_types=1);
 
 namespace mteu\AdvisoryMatcher\Advisory\Osv;
 
+use Composer\Semver\Comparator;
+use Composer\Semver\VersionParser;
 use mteu\AdvisoryMatcher\Advisory\Advisory;
 use mteu\AdvisoryMatcher\Advisory\AdvisoryReference;
 use mteu\AdvisoryMatcher\Advisory\Cvss\CvssV3Vector;
 use mteu\AdvisoryMatcher\Advisory\Severity;
+use mteu\AdvisoryMatcher\Package\Ecosystem;
 use mteu\AdvisoryMatcher\Package\PackageUrl;
 use mteu\AdvisoryMatcher\Version\AffectedVersions;
 use mteu\AdvisoryMatcher\Version\VersionRange;
@@ -29,6 +32,7 @@ final readonly class OsvAdvisoryNormalizer
 {
     public function __construct(
         private ClockInterface $clock,
+        private VersionParser $versionParser = new VersionParser(),
     ) {
     }
 
@@ -49,7 +53,7 @@ final readonly class OsvAdvisoryNormalizer
             title: $this->extractTitle($vulnerability),
             link: $this->extractLink($vulnerability, $id),
             cve: $this->extractCve($vulnerability),
-            affectedVersions: $this->extractVersionRanges($affected),
+            affectedVersions: $this->extractVersionRanges($affected, $package->ecosystem()),
             reportedAt: $this->extractReportedAt($vulnerability),
             severity: $this->extractSeverity($vulnerability),
             references: [new AdvisoryReference('OSV', $id)],
@@ -78,13 +82,13 @@ final readonly class OsvAdvisoryNormalizer
     /**
      * @param array<string, mixed> $affected
      */
-    private function extractVersionRanges(array $affected): AffectedVersions
+    private function extractVersionRanges(array $affected, Ecosystem $ecosystem): AffectedVersions
     {
         $ranges = [];
 
         try {
             foreach ($this->versionRangeEvents($affected) as $events) {
-                $ranges = [...$ranges, ...$this->rangesFrom($events)];
+                $ranges = [...$ranges, ...$this->rangesFrom($this->eventsInVersionOrder($events, $ecosystem))];
             }
         } catch (\InvalidArgumentException) {
             // Dropping only the unreadable range could turn an affected version into a clean one
@@ -95,8 +99,9 @@ final readonly class OsvAdvisoryNormalizer
     }
 
     /**
-     * @param list<array<mixed>> $events
+     * @param list<array<mixed>> $events in version order
      * @return list<VersionRange>
+     * @throws \InvalidArgumentException if a range closes twice
      */
     private function rangesFrom(array $events): array
     {
@@ -125,6 +130,10 @@ final readonly class OsvAdvisoryNormalizer
                 $openedAt = null;
             } elseif (!$rangeHasOpened) {
                 $ranges[] = new VersionRange(before: $fixed, through: $lastAffected);
+                $rangeHasOpened = true;
+            } else {
+                // Skipping it would hide whichever range the feed meant to close here.
+                throw new \InvalidArgumentException('A range closes twice without opening in between.');
             }
         }
 
@@ -133,6 +142,78 @@ final readonly class OsvAdvisoryNormalizer
         }
 
         return $ranges;
+    }
+
+    /**
+     * OSV evaluates events in version order, whatever order the feed lists them in.
+     * Events that cannot be ordered keep the listed order only while there is
+     * nothing to reorder: a single event, or one that opens and one that closes.
+     *
+     * @param list<array<mixed>> $events
+     * @return list<array<mixed>>
+     * @throws \InvalidArgumentException if events that need ordering cannot be ordered
+     */
+    private function eventsInVersionOrder(array $events, Ecosystem $ecosystem): array
+    {
+        $versioned = [];
+        foreach ($events as $event) {
+            $version = $this->versionOfEvent($event);
+
+            if ($version !== '') {
+                $versioned[] = ['event' => $event, 'order' => $this->orderableVersion($version, $ecosystem)];
+            }
+        }
+
+        $orderable = array_filter($versioned, static fn (array $entry): bool => $entry['order'] !== '');
+
+        if (count($orderable) !== count($versioned)) {
+            if (count($versioned) > 2) {
+                throw new \InvalidArgumentException('The events of a range cannot be put in version order.');
+            }
+
+            return array_column($versioned, 'event');
+        }
+
+        usort($versioned, static fn (array $a, array $b): int => match (true) {
+            Comparator::lessThan($a['order'], $b['order']) => -1,
+            Comparator::greaterThan($a['order'], $b['order']) => 1,
+            default => 0,
+        });
+
+        return array_column($versioned, 'event');
+    }
+
+    /**
+     * @param array<mixed> $event
+     */
+    private function versionOfEvent(array $event): string
+    {
+        foreach (['introduced', 'fixed', 'last_affected'] as $key) {
+            if (is_string($event[$key] ?? null)) {
+                return $event[$key];
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * @return string the normalized version, or '' if it cannot be ordered against others
+     */
+    private function orderableVersion(string $version, Ecosystem $ecosystem): string
+    {
+        try {
+            $normalized = $this->versionParser->normalize($version);
+        } catch (\UnexpectedValueException) {
+            return '';
+        }
+
+        // Composer reads p, pl and patch as post-releases, npm reads them as pre-releases.
+        if ($ecosystem === Ecosystem::Npm && str_contains($normalized, '-patch')) {
+            return '';
+        }
+
+        return $normalized;
     }
 
     /**
