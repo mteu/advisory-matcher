@@ -149,6 +149,35 @@ final class OsvAdvisoryNormalizerTest extends TestCase
             ['ranges' => [['events' => [['introduced' => '1.0'], ['limit' => '1.9'], ['fixed' => '1.5']]]]],
             '>=1.0,<1.5',
         ];
+        yield 'events listed out of order are read in version order' => [
+            ['ranges' => [['type' => 'ECOSYSTEM', 'events' => [
+                ['introduced' => '0'],
+                ['introduced' => '2.0.0'],
+                ['fixed' => '1.5.0'],
+                ['fixed' => '2.5.0'],
+            ]]]],
+            '>=0,<1.5.0 || >=2.0.0,<2.5.0',
+        ];
+        yield 'a fixed listed before its introduced' => [
+            ['ranges' => [['events' => [['fixed' => '1.6.0'], ['introduced' => '1.0.0']]]]],
+            '>=1.0.0,<1.6.0',
+        ];
+        yield 'a range that closes twice is unreadable' => [
+            ['ranges' => [['events' => [['introduced' => '1.0'], ['fixed' => '1.5'], ['fixed' => '1.7']]]]],
+            '',
+        ];
+        yield 'a fixed-only range that closes twice is unreadable' => [
+            ['ranges' => [['events' => [['fixed' => '1.5'], ['fixed' => '1.7']]]]],
+            '',
+        ];
+        yield 'events that need ordering but cannot be ordered are unreadable' => [
+            ['ranges' => [['events' => [['introduced' => '1.0.0'], ['fixed' => '1.5.0-p1'], ['introduced' => '2.0.0']]]]],
+            '',
+        ];
+        yield 'an unorderable pair keeps its listed order' => [
+            ['ranges' => [['events' => [['introduced' => 'abc'], ['fixed' => '1.5']]]]],
+            '>=abc,<1.5',
+        ];
         yield 'no ranges at all' => [[], ''];
         yield 'ranges present but empty' => [['ranges' => []], ''];
         yield 'range without events' => [['ranges' => [['type' => 'SEMVER']]], ''];
@@ -181,6 +210,10 @@ final class OsvAdvisoryNormalizerTest extends TestCase
         yield 'two pairs: between them' => [$twoPairs, '1.7', MatchResult::NotAffected];
         yield 'two pairs: inside the second' => [$twoPairs, '2.1', MatchResult::Affected];
         yield 'two pairs: after both' => [$twoPairs, '3.0', MatchResult::NotAffected];
+
+        $unsorted = [['introduced' => '0'], ['introduced' => '2.0.0'], ['fixed' => '1.5.0'], ['fixed' => '2.5.0']];
+        yield 'unsorted events: inside the second branch' => [$unsorted, '2.1.0', MatchResult::Affected];
+        yield 'unsorted events: between the branches' => [$unsorted, '1.7.0', MatchResult::NotAffected];
 
         $lastAffected = [['introduced' => '0'], ['last_affected' => '1.4.2']];
         yield 'last_affected: the last affected release itself' => [$lastAffected, '1.4.2', MatchResult::Affected];

@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace mteu\AdvisoryMatcher\Advisory;
 
+use Composer\Semver\VersionParser;
 use mteu\AdvisoryMatcher\Package\Ecosystem;
 use mteu\AdvisoryMatcher\Version\AffectedVersions;
 use mteu\AdvisoryMatcher\Version\LenientVersionMatcher;
@@ -23,6 +24,7 @@ final readonly class AdvisoryMatcher
     public function __construct(
         private VersionConstraintMatcher $strict = new VersionConstraintMatcher(),
         private LenientVersionMatcher $lenient = new LenientVersionMatcher(),
+        private VersionParser $versionParser = new VersionParser(),
     ) {
     }
 
@@ -64,6 +66,17 @@ final readonly class AdvisoryMatcher
 
     private function matchVersions(AffectedVersions $affected, string $version, Ecosystem $ecosystem): MatchResult
     {
+        $result = $this->compareVersions($affected, $version, $ecosystem);
+
+        if ($result === MatchResult::NotAffected && $this->isSuffixedReleaseOfAFixingVersion($version, $affected, $ecosystem)) {
+            return MatchResult::Undetermined;
+        }
+
+        return $result;
+    }
+
+    private function compareVersions(AffectedVersions $affected, string $version, Ecosystem $ecosystem): MatchResult
+    {
         if ($affected->isEmpty() || !$this->isComparableVersion($version)) {
             return MatchResult::Undetermined;
         }
@@ -81,6 +94,49 @@ final readonly class AdvisoryMatcher
         }
 
         return $this->resultOf($this->lenient->satisfies($version, $affected));
+    }
+
+    /**
+     * Composer reads `<1.2.0` as below every pre-release of 1.2.0, while OSV and
+     * NVD sort those pre-releases below 1.2.0 itself. npm also reads `-p1` as a
+     * pre-release where Composer sees a post-release. Neither grammar can tell
+     * whether such a release carries the fix.
+     */
+    private function isSuffixedReleaseOfAFixingVersion(string $version, AffectedVersions $affected, Ecosystem $ecosystem): bool
+    {
+        try {
+            $installed = $this->versionParser->normalize($version);
+        } catch (\UnexpectedValueException) {
+            return false;
+        }
+
+        $suffixStart = strpos($installed, '-');
+        if ($suffixStart === false) {
+            return false;
+        }
+
+        $isPostRelease = str_starts_with(substr($installed, $suffixStart), '-patch');
+        if ($isPostRelease && $ecosystem !== Ecosystem::Npm) {
+            return false;
+        }
+
+        $release = substr($installed, 0, $suffixStart);
+        foreach ($affected->ranges as $range) {
+            if ($range->before !== '' && $this->releaseOf($range->before) === $release) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function releaseOf(string $version): string
+    {
+        try {
+            return explode('-', $this->versionParser->normalize($version), 2)[0];
+        } catch (\UnexpectedValueException) {
+            return '';
+        }
     }
 
     private function isComparableVersion(string $version): bool
