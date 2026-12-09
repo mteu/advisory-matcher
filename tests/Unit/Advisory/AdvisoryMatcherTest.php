@@ -122,10 +122,37 @@ final class AdvisoryMatcherTest extends TestCase
     }
 
     #[Test]
-    public function inheritsComposersAsymmetricPreReleaseOrdering(): void
+    #[DataProvider('suffixedReleaseNextToAFixProvider')]
+    public function leavesASuffixedReleaseOfTheFixingVersionUndetermined(
+        Ecosystem $ecosystem,
+        string $version,
+        string $affectedVersions,
+        MatchResult $expected,
+    ): void {
+        $advisory = AdvisoryBuilder::build(ecosystem: $ecosystem, affectedVersions: $affectedVersions);
+
+        self::assertSame($expected, $this->matcher->match($advisory, $version));
+    }
+
+    /**
+     * @return iterable<string, array{Ecosystem, string, string, MatchResult}>
+     */
+    public static function suffixedReleaseNextToAFixProvider(): iterable
     {
-        self::assertSame(MatchResult::Affected, $this->matcher->match($this->advisory('>=1.0.0'), '1.0.0-beta1'));
-        self::assertSame(MatchResult::NotAffected, $this->matcher->match($this->advisory('<1.0.0'), '1.0.0-beta1'));
+        yield 'beta of the fixing version' => [Ecosystem::Composer, '1.0.0-beta1', '<1.0.0', MatchResult::Undetermined];
+        yield 'rc of the fixing version' => [Ecosystem::Composer, '1.2.0-RC1', '>=1.0.0, <1.2.0', MatchResult::Undetermined];
+        yield 'rc of the fixing version in a later branch' => [
+            Ecosystem::Composer,
+            '2.1.0-RC1',
+            '>=1.0.0, <1.2.0 || >=2.0.0, <2.1.0',
+            MatchResult::Undetermined,
+        ];
+        yield 'npm p tag of the fixing version' => [Ecosystem::Npm, '1.5.0-p1', '<1.5.0', MatchResult::Undetermined];
+        yield 'composer patch release of the fixing version' => [Ecosystem::Composer, '1.2.0-p1', '<1.2.0', MatchResult::NotAffected];
+        yield 'rc of another version' => [Ecosystem::Composer, '1.3.0-RC1', '<1.2.0', MatchResult::NotAffected];
+        yield 'rc inside the range' => [Ecosystem::Composer, '1.1.0-RC1', '<1.2.0', MatchResult::Affected];
+        yield 'rc of an inclusive upper bound' => [Ecosystem::Composer, '1.2.0-RC1', '<=1.2.0', MatchResult::Affected];
+        yield 'stable fixing version' => [Ecosystem::Composer, '1.2.0', '<1.2.0', MatchResult::NotAffected];
     }
 
     #[Test]
