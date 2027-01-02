@@ -1557,16 +1557,16 @@
         },
         {
             "name": "friendsofphp/php-cs-fixer",
-            "version": "v3.96.0",
+            "version": "v3.96.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer.git",
-                "reference": "21c4aa30f17ca01a9f367e853757c8e5c6d83dcd"
+                "reference": "6f84ef8745ab3b021fccaf7cd0a242600a362022"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/PHP-CS-Fixer/PHP-CS-Fixer/zipball/21c4aa30f17ca01a9f367e853757c8e5c6d83dcd",
-                "reference": "21c4aa30f17ca01a9f367e853757c8e5c6d83dcd",
+                "url": "https://api.github.com/repos/PHP-CS-Fixer/PHP-CS-Fixer/zipball/6f84ef8745ab3b021fccaf7cd0a242600a362022",
+                "reference": "6f84ef8745ab3b021fccaf7cd0a242600a362022",
                 "shasum": ""
             },
             "require": {
@@ -1649,7 +1649,7 @@
             ],
             "support": {
                 "issues": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/issues",
-                "source": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/tree/v3.96.0"
+                "source": "https://github.com/PHP-CS-Fixer/PHP-CS-Fixer/tree/v3.96.2"
             },
             "funding": [
                 {
@@ -1657,8 +1657,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2027-01-01T23:00:11+00:00",
-            "published-time": "2027-01-01T23:00:20+00:00"
+            "time": "2027-01-01T23:54:16+00:00",
+            "published-time": "2027-01-01T23:54:24+00:00"
         },
         {
             "name": "idiosyncratic/editorconfig",
