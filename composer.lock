@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1d5c9c0e0f4fd06be75d0b584bb8716f",
+    "content-hash": "0234e1dc0f013e4ac57f400f0fc08919",
     "packages": [
         {
             "name": "composer/semver",
@@ -86,16 +86,16 @@
         },
         {
             "name": "package-url/packageurl-php",
-            "version": "2.1.0",
+            "version": "3.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/package-url/packageurl-php.git",
-                "reference": "1485234b387e8e19cb83fa68dfc7f99910aa6231"
+                "reference": "b95e3208bb1285d76fc788ee57a8a9c4cb037e5f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/package-url/packageurl-php/zipball/1485234b387e8e19cb83fa68dfc7f99910aa6231",
-                "reference": "1485234b387e8e19cb83fa68dfc7f99910aa6231",
+                "url": "https://api.github.com/repos/package-url/packageurl-php/zipball/b95e3208bb1285d76fc788ee57a8a9c4cb037e5f",
+                "reference": "b95e3208bb1285d76fc788ee57a8a9c4cb037e5f",
                 "shasum": ""
             },
             "require": {
@@ -103,13 +103,13 @@
             },
             "require-dev": {
                 "ext-json": "*",
-                "phpunit/phpunit": "12.5.45",
+                "phpunit/phpunit": "12.5.50",
                 "roave/security-advisories": "dev-latest"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "2.x-dev"
+                    "dev-main": "3.x-dev"
                 },
                 "composer-normalize": {
                     "indent-size": 4,
@@ -143,7 +143,7 @@
             ],
             "support": {
                 "issues": "https://github.com/package-url/packageurl-php/issues",
-                "source": "https://github.com/package-url/packageurl-php/tree/2.1.0"
+                "source": "https://github.com/package-url/packageurl-php/tree/3.0.0"
             },
             "funding": [
                 {
@@ -151,8 +151,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-25T11:15:21+00:00",
-            "published-time": "2026-11-25T11:20:09+00:00"
+            "time": "2026-12-28T12:09:39+00:00",
+            "published-time": "2026-12-28T12:19:02+00:00"
         },
         {
             "name": "psr/clock",
